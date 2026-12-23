@@ -18,7 +18,7 @@ hook 写观众看到的第一件事，keep 写需保留的道具作用、动作�
 continuity 给出各镜共享的外貌、位置、朝向及服装，payoff 写最后一帧可见的变化，caption 是可单独使用的短配文。
 shots 可按故事重新合并，seconds 加总必须等于参考时长。beat 写剧情作用，prompt 写独立可执行的新镜头，
 包含景别、起始状态、动作过程、结果、视线和机位。sound 只设计新现场声，无对白，不得声称听过原音。
-check 写一个可肉眼判断的验收条件。保留创意机制，独立设计所有镜头，禁止复用原人物肖像、原声、台词和水印。
+check 写一个可肉眼判断的验收条件。first、last 各写一张静帧的构图、人物方位与动作状态。只有同一机位、同一动作延续时才设 join_previous=true，第一镜必须为 false。保留创意机制，独立设计所有镜头，禁止复用原人物肖像、原声、台词和水印。
 """
 
 
@@ -58,6 +58,10 @@ def vision(folder, ref, cfg, limit):
         )
     except (AttributeError, KeyError, IndexError, ValueError, TypeError) as e:
         raise Problem("看图接口未返回分镜 JSON，请改用 Agent 填写 plan.json") from e
+    if isinstance(plan, dict) and isinstance(plan.get("shots"), list):
+        for shot in plan["shots"]:
+            if isinstance(shot, dict):
+                shot.pop("retake", None)
     write(folder / "plan.json", plan)
     write(marker, {"state": "received"})
     return plan
@@ -75,6 +79,11 @@ def spec(plan, shot, ref, cfg):
             "仅生成这一镜，动作由开始演到结束，结尾留短暂停顿。不要字幕、水印或画面文字。",
         ]
     )
+    if shot.get("retake") is True:
+        prompt += (
+            "\n重拍要求：保持造型及动作方向一致，完整演出起势、过程和结果，最后状态清晰停留。重点核对："
+            + shot["check"]
+        )
     return {
         "model": cfg["model"],
         "prompt": prompt,
@@ -196,7 +205,7 @@ def generate(folder, index, request, cfg, key, ref):
     return path
 
 
-def clips_for(folder, ref, plan, cfg, render):
+def clips_for(folder, ref, plan, cfg, render, *, only=None):
     paths = [folder / "clips" / f"{i:02}.mp4" for i in range(1, len(plan["shots"]) + 1)]
     missing = [i for i, p in enumerate(paths) if not p.exists()]
     for p in paths:
@@ -222,7 +231,7 @@ def clips_for(folder, ref, plan, cfg, render):
     )
     for i, req in requests.items():
         attach_frames(folder, i + 1, video, req)
-        if not render:
+        if not render or (only is not None and i + 1 not in only):
             state = cache_path(folder, i + 1, req, video) / "state.json"
             if not state.is_file() or not read(state).get("sha256"):
                 return []

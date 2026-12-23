@@ -5,14 +5,35 @@ from html import escape
 from .core import FPS
 
 
-def review(folder, plan, report, demo=False):
+def review(folder, plan, report, demo=False, audit=None):
     rows = []
     for row, t in zip(plan["shots"], report["timeline"]):
         start = t["start_frame"] / FPS
+        mark = ""
+        if audit:
+            item = audit["shots"][t["shot"] - 1]
+            tag = {"pass": "通过", "rework": "建议返工", "uncertain": "待确认"}[item["status"]]
+            mark = (
+                "<small>"
+                + tag
+                + "</small>"
+                + "".join(
+                    "<span>" + escape(item[k]) + "</span>"
+                    for k in ("identity", "action", "fix")
+                    if item[k]
+                )
+            )
         rows.append(f"""<button class="shot" data-t="{start:.5f}">
         <small>{t["shot"]:02} &nbsp; / &nbsp; {start:05.2f}s</small>
-        <b>{escape(row["beat"])}</b><span>{escape(row["check"])}</span></button>""")
+        <b>{escape(row["beat"])}</b><span>{escape(row["check"])}</span>{mark}</button>""")
     flags = "".join("<p>↳ " + escape(s) + "</p>" for s in report["warnings"])
+    if audit:
+        origin = {
+            "offline": "本机已抽帧，等你看片",
+            "manual": "人工审片记录",
+            "vision": "视觉模型抽帧建议，需完整复核",
+        }[audit["source"]]
+        flags = "<p>" + origin + "</p>" + flags
     title = "离线样片 · 程序绘制" if demo else "新片 · 待审"
     page = f"""<!doctype html><html lang="zh"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

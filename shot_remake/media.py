@@ -218,15 +218,19 @@ def assemble(folder, ref, plan, frames, clips, music=None):
         )
     lines.append("".join(track) + f"concat=n={len(clips)}:v=1:a=1[vout][native]")
     if music:
+        music = Path(music)
+        check(not music.is_symlink(), "配乐不能为符号链接")
+        generated = music.resolve() == folder.resolve() / "score.wav"
         inspect(music, False)
         check(
             digest(music) != ref["sha256"]
-            and not Path(music).resolve().is_relative_to(folder.resolve()),
+            and (generated or not music.resolve().is_relative_to(folder.resolve())),
             "请使用项目外独立授权的音频文件",
         )
+        volume = 0.5 if generated and not any(t["audio"] for t in timeline) else 0.24
         args.extend(["-stream_loop", "-1", *source(music)])
         lines.append(
-            f"[{len(clips)}:a:0]aresample=48000,atrim=duration={total:.6f},volume=0.24,"
+            f"[{len(clips)}:a:0]aresample=48000,atrim=duration={total:.6f},volume={volume},"
             f"afade=t=out:st={max(0, total - 0.5):.6f}:d=0.5[bed]"
         )
         lines.append(

@@ -1,5 +1,7 @@
 # 接入自己的服务
 
+生图、配乐、视觉审片和单轮返工见 [联跑指南](automation.md)。本页先说明最小的看图和视频接口。
+
 ## 先跑本机，再开生成
 
 可直接使用已有的 Agent 工具制作各镜，只需交付 `clips/01.mp4` 起的文件，无需任何接口配置。如果希望机器收到链接后自己完成全程，再设置下列协议。只支持其中一项时可以删除另一项对应的对象。
@@ -58,7 +60,7 @@ shot-remake resume runs/check-link --render
 
 异步返回 `{"id":"job-01","status":"queued"}`，客户端轮询 `GET base_url/jobs/job-01`。完成时返回 `{"status":"completed","output_url":"https://cdn.example.com/new.mp4"}`。下载新片使用独立 HTTPS 请求，不转发生成服务的密钥。也支持直接返回上述成片 URL 对象。
 
-**自制首尾帧**　仅当 jobs 服务支持两个额外字段时设置 `video.use_keyframes` 为 true。为每个待生成的镜头提供 `keyframes/01-first.jpg` 和 `keyframes/01-last.jpg` 等独立制作的图片。每张小于 8 MiB、至多 1600 万像素，发送前缩放到最长边 1920，重新编码为 JPEG，分别以 `first_frame`、`last_frame` 的 data URL 发送。仅放自己有权用于生成的图。默认关闭。
+**自制首尾帧**　可由 [Agent 导入](native.md) 或按 [图片协议](automation.md) 生成。仅当 jobs 服务支持两个额外字段时设置 `video.use_keyframes` 为 true。为每个待生成的镜头提供 `keyframes/01-first.jpg` 和 `keyframes/01-last.jpg` 等独立制作的图片。每张小于 8 MiB、至多 1600 万像素，发送前缩放到最长边 1920，重新编码为 JPEG，分别以 `first_frame`、`last_frame` 的 data URL 发送。仅放自己有权用于生成的图。默认关闭。
 
 **视频 · videos**　`POST base_url/videos`，用 multipart/form-data 发送相同四个字段。返回 `id` 后轮询 `GET base_url/videos/{id}`，完成后通过 `GET base_url/videos/{id}/content` 读取二进制视频，也支持完成对象中的 `output_url`。此适配器为文生视频。默认横片 1280×720，竖片 720×1280，可指定 `video.size`，例如 `"960x540"`。
 

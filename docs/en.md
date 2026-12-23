@@ -23,3 +23,9 @@ For an automated workflow, see [config.example.json](../config.example.json) and
 The included tests exercise two video protocols against loopback fixtures. No commercial backend or credits are provided. Current interface and prompts are in Chinese.
 
 [MIT](../LICENSE)
+
+## Version 0.2
+
+Check the capabilities your host actually provides. Set SHOT_AGENT_TOOLS to a comma-separated subset of vision,image,video,audit. Run `shot-remake doctor --json` to see routing and local prerequisites. The agent can follow art.json and use `shot-remake put PROJECT character /path/to/image.png` to supply its own artwork. It must run the host tools itself. See [agent guide](native.md) and [a three-shot example](../examples/pond.plan.json).
+
+[Full configuration](../config.full.example.json) also supports --images for external generation and reference editing, --score warm or playful for local music and --audit-vision for sending new shot boards to a vision model. Authorize each API before use. --repair-once 1 allows a single resubmission of one rejected generated shot and another review. Uncertain results always require a human. Without explicit authorization, local audit produces review boards, no model verdict.

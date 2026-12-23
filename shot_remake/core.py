@@ -78,6 +78,11 @@ def settings(path=None):
             "vision",
             "video",
             "allow_frames",
+            "image",
+            "auto_images",
+            "auto_audit",
+            "max_images",
+            "score",
             "auto_render",
             "max_shots",
             "max_seconds",
@@ -85,16 +90,18 @@ def settings(path=None):
         },
         "存在未知配置项，请核对示例。密钥通过环境变量传入",
     )
-    for flag in ("allow_frames", "auto_render"):
+    check(cfg.get("score") in (None, "warm", "playful"), "score 仅支持 warm 或 playful")
+    for flag in ("allow_frames", "auto_render", "auto_images", "auto_audit"):
         check(type(cfg.get(flag, False)) is bool, f"{flag} 应为 true 或 false")
     for k, top in [
         ("max_shots", MAX_SHOTS),
+        ("max_images", 1 + 2 * MAX_SHOTS),
         ("max_seconds", LIMIT),
         ("max_generated_seconds", 720),
     ]:
         n = cfg.get(k, top)
         check(type(n) is int and 1 <= n <= top, f"{k} 应在 1–{top} 之间")
-    for kind in ("video", "vision"):
+    for kind in ("video", "vision", "image"):
         if kind not in cfg:
             continue
         v = cfg[kind]
@@ -116,6 +123,26 @@ def settings(path=None):
         )
         for field in ("base_url", "model"):
             check(isinstance(v.get(field), str) and v[field].strip(), f"缺少 {kind}.{field}")
+        name = v.get("key_env")
+        check(
+            name is None
+            or isinstance(name, str)
+            and name.startswith("SHOT_")
+            and name.isidentifier(),
+            "key_env 应为 SHOT_ 开头的环境变量或 null",
+        )
+        if kind == "image":
+            check(
+                v.get("protocol", "edits") in ("edits", "references"),
+                "图片协议选 edits 或 references",
+            )
+            check(
+                "size" not in v
+                or isinstance(v["size"], str)
+                and len(v["size"]) <= 32
+                and v["size"].isprintable(),
+                "检查图片尺寸",
+            )
         if kind == "video":
             check(type(v.get("use_keyframes", False)) is bool, "use_keyframes 必须为布尔值")
             check(
@@ -165,6 +192,16 @@ def valid_plan(plan, ref, maximum=MAX_SHOTS):
     elapsed = 0
     for i, row in enumerate(rows, 1):
         required(row, ["beat", "prompt", "sound", "check"])
+        for field in ("first", "last"):
+            check(
+                isinstance(row.get(field, ""), str) and len(row.get(field, "")) <= 4000,
+                "首尾帧描述必须是文本",
+            )
+        check(
+            type(row.get("join_previous", False)) is bool
+            and not (i == 1 and row.get("join_previous")),
+            "首镜不支持接上一镜，join_previous 必须是布尔值",
+        )
         d = row.get("seconds")
         check(
             type(d) in (int, float) and math.isfinite(d) and 0.5 <= d <= 30,
@@ -193,7 +230,16 @@ def template(ref):
         "payoff": "",
         "caption": "",
         "shots": [
-            {"seconds": round(b - a, 3), "beat": "", "prompt": "", "sound": "", "check": ""}
+            {
+                "seconds": round(b - a, 3),
+                "beat": "",
+                "prompt": "",
+                "first": "",
+                "last": "",
+                "join_previous": False,
+                "sound": "",
+                "check": "",
+            }
             for a, b in itertools.pairwise(cuts)
         ],
     }

@@ -72,11 +72,22 @@ def connect(parts, local):
     raise Problem("连接失败，请检查网络、证书和 API 地址")
 
 
-def fetch(url, *, api=False, key="", body=None, mime="application/json", target=None, redirects=4):
+def fetch(
+    url,
+    *,
+    api=False,
+    key="",
+    body=None,
+    mime="application/json",
+    target=None,
+    redirects=4,
+    json_limit=1024**2,
+    max_bytes=MAX_BYTES,
+):
     """Return (object, Location) or write the binary to target. Never log URLs."""
     try:
         parts, local = endpoint(url, api)
-        headers = {"User-Agent": "ShotRemake/0.1"}
+        headers = {"User-Agent": "ShotRemake/0.2"}
         if key:
             check(api, "拒绝向素材站转发凭据")
             headers["Authorization"] = "Bearer " + key
@@ -100,22 +111,24 @@ def fetch(url, *, api=False, key="", body=None, mime="application/json", target=
                     "拒绝转发生成请求或重定向过多",
                 )
                 conn.close()
-                return fetch(urljoin(url, loc), target=target, redirects=redirects - 1)
+                return fetch(
+                    urljoin(url, loc), target=target, redirects=redirects - 1, max_bytes=max_bytes
+                )
             check(200 <= res.status < 300, f"HTTP {res.status}，请检查访问权限、服务协议和额度")
             ctype = res.getheader("Content-Type", "").split(";")[0].strip()
             if target is not None and ctype not in ("application/json", "application/problem+json"):
                 check(ctype != "text/html", "收到网页，请使用视频直链、支持的公开帖子或本地文件")
                 stated = int(res.getheader("Content-Length", "0"))
-                check(stated <= MAX_BYTES, "媒体超过 256 MiB")
+                check(stated <= max_bytes, "媒体超过大小上限")
                 with target.open("wb") as out:
                     while data := res.read(1024 * 256):
-                        check(out.tell() + len(data) <= MAX_BYTES, "媒体超过 256 MiB")
+                        check(out.tell() + len(data) <= max_bytes, "媒体超过大小上限")
                         out.write(data)
                     check(out.tell() > 0 and (not stated or stated == out.tell()), "媒体传输不完整")
                 return None
             check(api, "素材地址没有返回视频")
-            payload = res.read(1024**2 + 1)
-            check(len(payload) <= 1024**2, "接口响应超过 1 MiB")
+            payload = res.read(json_limit + 1)
+            check(len(payload) <= json_limit, "接口响应超过大小上限")
             data = json.loads(payload)
             check(isinstance(data, dict), "期望 JSON 对象")
             return data

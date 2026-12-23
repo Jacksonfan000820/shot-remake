@@ -8,7 +8,7 @@
 
 左边是参考，右边是新片。两段动画都由仓库里的 [Python 示例](shot_remake/demo.py) 独立绘制，用来验证剪辑和审片。**这里没有调用生成模型。** 真实素材的效果取决于分镜、回片质量和审片。
 
-[给 Agent 的安装指令](#交给-agent) · [用样片试跑](#自己运行) · [接自己的接口](docs/providers.md) · [如何拆片](docs/directing.md) · [English](docs/en.md)
+[Codex 和通用 Agent](docs/native.md) · [服务器全流程](docs/automation.md) · [给 Agent 的安装指令](#交给-agent) · [用样片试跑](#自己运行) · [接自己的接口](docs/providers.md) · [如何拆片](docs/directing.md) · [English](docs/en.md)
 
 ## 交给 Agent
 
@@ -16,14 +16,25 @@
 
 ```text
 请在我指定的电脑或已授权的 SSH 主机部署 https://github.com/Jacksonfan000820/shot-remake 。
-先读 README 和 AGENTS.md，使用独立虚拟环境，检查 FFmpeg。先跑 doctor 和 demo，
+先读 README、AGENTS.md、SKILL.md。使用独立虚拟环境，检查 FFmpeg。先跑 doctor 和 demo，
 把生成的 MP4 和双片对看页交给我。我没确认前不要上传画面、调用收费接口或开放公网端口。
-再根据我已有的看图和视频服务配置接口。缺什么就列出变量名，让我在本机填写。
+请盘点当前会话能用的看图、生图、生成视频和审片工具，优先用现有能力。需要外接服务时只告诉我变量名。
 保存一个叫“复刻”的操作。以后我发“复刻 + 视频链接”，先确认是否有同一工程可以续跑，
 再按授权拆镜、写分镜、生成、剪辑和质检。交付新片、对看页、配文和待核项。不要自动发布。
 ```
 
 如果 Agent 支持安装技能，可让它读取 [SKILL.md](SKILL.md)。以后只发链接的触发方式由你的 Agent 保存。仓库本身不监听聊天消息。
+
+### 我需要准备什么
+
+| 想做到哪一步 | 需要准备 |
+| --- | --- |
+| 看剪辑和对看页 | 装好本机依赖即可。demo 会画出两条原创动画 |
+| 新角色和首尾图 | 让支持参考图编辑的 Agent 按 [工作指令](SKILL.md) 制作，或接自己的图片服务 |
+| 动起来 | 提供独立视频，或接兼容的视频 API。要用关键帧时需支持首尾图 |
+| 逐镜检查和返工 | 默认生成本地审片板。可交给 Agent、人工或已授权的视觉接口判断 |
+
+**0.2 新功能**　角色参考图、连续镜头共用关键帧、两种本地配乐、逐镜审片、限次返工。试试 [红围巾小鸭分镜](examples/pond.plan.json)，把同一条参考片换成另一种演法。第一次用 Agent 请看 [五张图如何完成三镜](docs/native.md)。
 
 ## 自己运行
 
@@ -71,7 +82,19 @@ shot-remake resume runs/link --local
 shot-remake run 'https://example.org/your-video.mp4' --vision --render
 ```
 
-看图接口接收抽帧联系表和时长。视频接口接收分镜文字，可选接收自制首尾帧。默认关闭两种调用。按 [接口配置](docs/providers.md) 启用 `allow_frames` 和 `auto_render` 以后，日常命令可缩短成 `shot-remake run '链接'`。视频与看图服务可能计费。**不含密钥、模型或免费额度。**
+看图接口接收抽帧联系表和时长。视频接口接收分镜文字，可选接收自制首尾帧。默认关闭两种调用。使用纯文生视频时，按 [接口配置](docs/providers.md) 启用 `allow_frames` 和 `auto_render` 以后，日常命令可缩短成 `shot-remake run '链接'`。视频与看图服务可能计费。**不含密钥、模型或免费额度。**
+
+## 希望从角色图开始生成
+
+- **用 Agent 自带的绘图工具**　把 SKILL.md 交给它。Agent 声明本次可用工具后，CLI 给出下一步要做的事和每张图片的描述，Agent 自行调用生图工具，用 put 导入。仅安装 CLI 不会获得任何宿主绘图权限。见 [Agent 模式](docs/native.md)。
+- **用自己的服务器**　[完整配置文件](config.full.example.json) 支持看图、图片生成与编辑、首尾帧视频、视觉复核。默认关闭所有服务开关。先按 [联跑指南](docs/automation.md) 单项测试。确认上传权限、服务费用和上限后，在本机启用对应开关。启用后，日常只需传一条链接。
+
+```sh
+# 以下代码块会使用外部服务，仅在已授权且完成配置后运行
+shot-remake run 'https://example.org/your-video.mp4' --vision --images --render --score warm --audit-vision
+```
+
+自动重拍另行授权。在上面的命令后加 `--repair-once 1`，明确判退的服务镜头最多自动重做一镜、一轮。动手前会备份初剪。超过授权或只有不确定项时不自动重投。
 
 ## 交付目录
 
@@ -79,6 +102,8 @@ shot-remake run 'https://example.org/your-video.mp4' --vision --render
 | --- | --- |
 | `reference.mp4`、`reference.jpg`、`listen.wav` | 仅供本机参考。没有音轨时不产生试听文件 |
 | `template.json`、`plan.json` | 初始切分建议与确认后的剧本，见[样例](examples/plan.json) |
+| `next.json`、`art.json`、`keyframes/` | 当前步骤、绘图任务和自制角色与首尾图 |
+| `audit.json`、`audit/`、`revisions/` | 逐镜判定、对照图、返工前的版本 |
 | `clips/`、`jobs/` | 手工导入优先。生成任务按镜头和请求内容缓存 |
 | `new.mp4`、`new.jpg`、`caption.txt` | H.264 + AAC 成片，新镜头速览，配文 |
 | `review.html`、`report.json` | 同步对看、逐镜定位、解码帧数、变速、近静止和音轨提醒 |
@@ -93,9 +118,9 @@ shot-remake run 'https://example.org/your-video.mp4' --vision --render
 
 - 默认支持本地 MP4、MOV、WebM 和公开 HTTPS 视频直链。安装 links 扩展后可尝试公开 X 单帖、YouTube 单视频。能否解析取决于地区、平台和下载器。无法读取时请改用有授权的本地视频。没有登录、解锁或绕过限制功能。
 - 面向单人使用的命令行工具。单份输入最多 256 MiB、约 0.5–120 秒，最多 24 镜。自动调用另有限额。只处理可信、获授权的素材。不要把命令包装成匿名公网下载站。
-- 联系表会漏掉快速动作。看图模型没有听原声，脚本不会自动转写对白或创作配乐。可用 `--music /path/to/music.wav` 混合独立授权的配乐。没有声音的镜头会补静音。
+- 联系表会漏掉快速动作。看图模型没有听原声，脚本不会自动转写对白。带 --score warm 或 --score playful 可以按分镜生成本地器乐配乐，不调用模型。可用 `--music /path/to/music.wav` 混合独立授权的配乐。没有声音的镜头会补静音。
 - 自动校验覆盖文件、分镜、时长与解码。人物是否一致、动作是否完成、音画和素材授权仍要人工确认。不会自动发布。
 
-开发测试用 `python -m unittest discover -s tests -v`。测试只用临时文件和本机回环模拟服务，覆盖两种视频协议、任务中断恢复和单镜返工。
+开发测试用 `python -m unittest discover -s tests -v`。测试用临时文件和本机模拟服务，覆盖图片依赖、两种视频协议、任务恢复、配乐、审片和单镜返工。具体服务请在授权后自行验证。
 
 [MIT License](LICENSE) · 仓库所附示例可随代码使用。第三方素材与服务按各自授权使用。

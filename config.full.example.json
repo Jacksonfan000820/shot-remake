@@ -1,0 +1,37 @@
+{
+  "allow_frames": false,
+  "auto_render": false,
+  "max_shots": 6,
+  "max_seconds": 30,
+  "max_generated_seconds": 48,
+  "vision": {
+    "base_url": "https://vision.example.com/v1",
+    "model": "your-vision-model",
+    "key_env": "SHOT_VISION_KEY"
+  },
+  "video": {
+    "protocol": "jobs",
+    "use_keyframes": true,
+    "base_url": "https://video.example.com/v1",
+    "model": "your-video-model",
+    "key_env": "SHOT_VIDEO_KEY",
+    "durations": [
+      4,
+      8,
+      12
+    ],
+    "poll_seconds": 5,
+    "timeout": 900
+  },
+  "image": {
+    "base_url": "https://image.example.com/v1",
+    "model": "your-image-model",
+    "key_env": "SHOT_IMAGE_KEY",
+    "protocol": "edits",
+    "size": "1536x1024"
+  },
+  "auto_images": false,
+  "auto_audit": false,
+  "score": "warm",
+  "max_images": 13
+}

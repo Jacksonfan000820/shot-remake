@@ -42,3 +42,9 @@ review.html
 caption.txt
 vision-request.json
 .busy
+art.json
+audit.json
+**/audit/
+**/revisions/
+next.json
+repair.json
