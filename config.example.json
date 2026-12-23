@@ -1,0 +1,22 @@
+{
+  "allow_frames": false,
+  "auto_render": false,
+  "max_shots": 6,
+  "max_seconds": 30,
+  "max_generated_seconds": 48,
+  "vision": {
+    "base_url": "https://vision.example.com/v1",
+    "model": "your-vision-model",
+    "key_env": "SHOT_VISION_KEY"
+  },
+  "video": {
+    "protocol": "jobs",
+    "use_keyframes": false,
+    "base_url": "https://video.example.com/v1",
+    "model": "your-video-model",
+    "key_env": "SHOT_VIDEO_KEY",
+    "durations": [4, 8, 12],
+    "poll_seconds": 5,
+    "timeout": 900
+  }
+}
